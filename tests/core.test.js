@@ -360,7 +360,7 @@ test('zona de 5ª: amplía el mejor rango cuando queda angosto', () => {
   assert.equal(z.max, 2500);
 });
 
-import { fillGap } from '../js/fuel.js';
+import { fillGap, gapStep } from '../js/fuel.js';
 
 test('corte de conexión andando: rellena km y litros con el promedio', () => {
   // Viaje real del 24-11-2026: 65 s sin datos entre 94 y 100 km/h.
@@ -373,6 +373,27 @@ test('corte de conexión andando: rellena km y litros con el promedio', () => {
   assert.equal(fillGap({ speed: 94, lph: 9 }, { speed: 100, lph: 9 }, 400), null);
   assert.equal(fillGap({ speed: 0, lph: 0.9 }, { speed: 100, lph: 9 }, 60), null);
   assert.equal(fillGap(null, { speed: 100, lph: 9 }, 60), null);
+});
+
+test('corte al reconectar: si la primera lectura llega sin velocidad, rellena con la siguiente', () => {
+  // Viaje real del 04-12-2026: 79 s sin datos a ~45 km/h; al volver, la primera lectura no traía velocidad.
+  const prev = { speed: 45, lph: 4, rawLph: 4 };
+  let st = gapStep(prev, null, { speed: null, lph: 4.2, rawLph: 4.2 }, 79);
+  assert.equal(st.gap, null);
+  assert.deepEqual(st.pend, { prev, dt: 79 });
+  st = gapStep({ speed: null }, st.pend, { speed: null, lph: 4.2, rawLph: 4.2 }, 0.4);
+  assert.equal(st.gap, null);
+  st = gapStep({ speed: null }, st.pend, { speed: 47, lph: 4.4, rawLph: 4.4 }, 0.4);
+  assert.equal(st.pend, null);
+  assert.ok(Math.abs(st.dt - 79.4) < 0.01);
+  assert.ok(Math.abs(st.gap.km - (46 * 79.4) / 3600) < 0.001);
+  // Sin corte, o con un corte normal, sigue igual que antes.
+  assert.deepEqual(gapStep(prev, null, { speed: 46, lph: 4 }, 0.4), { gap: null, dt: 0, pend: null });
+  assert.ok(gapStep(prev, null, { speed: 47, lph: 4, rawLph: 4 }, 60).gap.km > 0);
+  // Detenido antes del corte: no se rellena ni se queda esperando.
+  assert.equal(gapStep({ speed: 0, lph: 0.9 }, null, { speed: null }, 60).pend, null);
+  // Si la velocidad no vuelve en 3 min, se olvida.
+  assert.equal(gapStep(prev, { prev, dt: 179 }, { speed: null }, 2).pend, null);
 });
 
 test('tramos: se cortan solo en paradas con el motor apagado y calculan el costo', async () => {

@@ -2,7 +2,7 @@ import { BleTransport } from './ble.js';
 import { SimTransport } from './sim.js';
 import { Elm327 } from './elm327.js';
 import { PIDS, decode, readSupported, parseMulti } from './obd.js';
-import { DEFAULT_ENGINE, fuelLph, kmPerL, fillGap } from './fuel.js';
+import { DEFAULT_ENGINE, fuelLph, kmPerL, gapStep } from './fuel.js';
 import { GearLearner } from './gears.js';
 import { RpmStats, BUCKET, MIN_BUCKET_SECONDS } from './stats.js';
 import { vehicle, DEFAULT_VEHICLE } from './vehicles.js';
@@ -18,7 +18,7 @@ const $ = (id) => document.getElementById(id);
 // Dentro de la app Android (APK) se usan Bluetooth, voz, GPS y segundo plano nativos.
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 const nat = NATIVE ? await import('./native.js') : null;
-export const APP_VERSION = '2026-12-04';
+export const APP_VERSION = '2026-12-04b';
 // Si la página (HTML) es de otra versión que este código, se recarga una vez sin caché.
 if (document.documentElement.dataset.v !== APP_VERSION) {
   let tried = null;
@@ -102,6 +102,7 @@ let cycle = 0;
 let noData = {};
 let lastTs = 0;
 let lastRead = null; // última lectura (velocidad y consumo), para rellenar cortes de conexión
+let pendGap = null; // corte que espera la primera lectura con velocidad para rellenarse
 let lastSave = 0;
 let lastSpoken = { msg: '', at: 0 };
 let wakeLock = null;
@@ -626,17 +627,20 @@ function process(s) {
     trip.t += dt;
     if (adv.color === 'green') trip.green += dt;
     legAdd(legs, s.speed != null ? (s.speed * dt) / 3600 : 0, lph != null ? (lph * dt) / 3600 : 0, Date.now());
-  } else {
-    const gap = fillGap(lastRead, { speed: s.speed, lph, rawLph }, dt);
-    if (gap) {
-      if (gap.rawL != null) addDriving(tank, gap.km, gap.rawL);
-      trip.km += gap.km;
-      trip.l += gap.l;
-      trip.t += dt;
-      legAdd(legs, gap.km, gap.l, Date.now());
-      log(`Corte de ${Math.round(dt)} s andando: estimo ${gap.km.toFixed(2)} km y ${gap.l.toFixed(2)} L`);
-    }
-    if (lastRead && dt >= 5) histEvent(gap ? `corte ${Math.round(dt)} s: relleno ${gap.km.toFixed(2)} km ${gap.l.toFixed(3)} L` : `sin datos ${Math.round(dt)} s`);
+  }
+  const step = gapStep(lastRead, pendGap, { speed: s.speed, lph, rawLph }, dt);
+  pendGap = step.pend;
+  const gap = step.gap;
+  if (gap) {
+    if (gap.rawL != null) addDriving(tank, gap.km, gap.rawL);
+    trip.km += gap.km;
+    trip.l += gap.l;
+    trip.t += step.dt;
+    legAdd(legs, gap.km, gap.l, Date.now());
+    log(`Corte de ${Math.round(step.dt)} s andando: estimo ${gap.km.toFixed(2)} km y ${gap.l.toFixed(2)} L`);
+    histEvent(`corte ${Math.round(step.dt)} s: relleno ${gap.km.toFixed(2)} km ${gap.l.toFixed(3)} L`);
+  } else if (lastRead && dt >= 5 && !pendGap) {
+    histEvent(`sin datos ${Math.round(dt)} s`);
   }
   lastRead = { speed: s.speed, lph, rawLph };
 

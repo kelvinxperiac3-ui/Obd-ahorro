@@ -18,7 +18,7 @@ Léela antes de cada versión. Si un cambio va contra esto, se para y se pregunt
 ## Qué NO debe hacer
 - No pintar rojo por ir normal en carretera en la última marcha (rojo solo muy arriba, ~4100 rpm en 5.ª).
 - No mezclar dos días o turnos: si el motor estuvo apagado más de 1 hora, empieza un viaje nuevo. Las paradas de venta (10–20 min) siguen en el mismo viaje.
-- No perder km ni litros por cortes cortos de Bluetooth (hasta 3 min se rellenan con un promedio).
+- No perder km ni litros por cortes cortos de Bluetooth (hasta 3 min se rellenan con un promedio, aunque la primera lectura al volver llegue sin velocidad).
 - No dejar de pedir un dato porque no contestó con el motor apagado (si las RPM tampoco contestan, no cuenta). Si no, el km/L queda en «--» al volver a arrancar.
 - No dar por conectada la camioneta si la respuesta al inicio no trae «4100» (puede ser una respuesta atrasada de antes del corte).
 - No inventar consumo en diésel sin el dato de la ECU.

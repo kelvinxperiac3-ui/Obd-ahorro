@@ -50,6 +50,28 @@ export function fillGap(prev, cur, dt) {
   return { km: avg(prev.speed, cur.speed) * h, l: lph == null ? 0 : lph * h, rawL: rawLph == null ? null : rawLph * h };
 }
 
+/**
+ * Un paso del relleno de cortes. Al reconectar, la primera lectura a veces llega sin velocidad
+ * (el dato que contesta primero no siempre es la velocidad) y el corte quedaba sin rellenar.
+ * Ahora se guarda la lectura de antes del corte (pend) y se rellena con la primera que traiga
+ * velocidad. prev: lectura anterior; pend: null o { prev, dt }; cur: lectura nueva.
+ * Devuelve { gap, dt, pend }: gap como fillGap (o null) y dt los segundos rellenados.
+ */
+export function gapStep(prev, pend, cur, dt) {
+  if (pend) {
+    if (cur.speed == null) {
+      const total = pend.dt + dt;
+      return { gap: null, dt: 0, pend: total > MAX_GAP_FILL ? null : { prev: pend.prev, dt: total } };
+    }
+    const gap = fillGap(pend.prev, cur, pend.dt);
+    return { gap, dt: gap ? pend.dt : 0, pend: null };
+  }
+  if (dt < 5) return { gap: null, dt: 0, pend: null };
+  if (cur.speed == null && prev && prev.speed >= 5 && dt <= MAX_GAP_FILL) return { gap: null, dt: 0, pend: { prev, dt } };
+  const gap = fillGap(prev, cur, dt);
+  return { gap, dt: gap ? dt : 0, pend: null };
+}
+
 /** km/L a partir de velocidad (km/h) y L/h. null si va detenido. */
 export function kmPerL(speed, lph) {
   if (speed == null || lph == null || speed < 3) return null;
