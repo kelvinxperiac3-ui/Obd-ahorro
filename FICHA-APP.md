@@ -12,6 +12,7 @@ Léela antes de cada versión. Si un cambio va contra esto, se para y se pregunt
 - Viaje: km, litros, tiempo y promedio. Exportar el viaje en CSV. El respaldo (JSON) guarda lo aprendido, el tanque y los tramos de Gastos.
 - Gastos: costo en pesos de cada tramo entre paradas (motor apagado > 3 min), del viaje y del día. Precio por litro = lo pagado ÷ litros de la última carga. Se puede anotar a dónde se llegó.
 - Reconectar solo si se corta el Bluetooth o el adaptador se duerme en una parada: intentos rápidos y después cada 20 s, hasta 90 min. Al volver, pide otra vez todos los datos.
+- Historial: guardar en el teléfono (IndexedDB) cada lectura de los últimos 30 días, más los cortes y las cargas, aunque se cierre la app. Se exporta en un solo CSV para revisar el consumo contra las cargas reales. La Demo no se guarda.
 - Vehículos: Changan MD201 (gasolina) y Homan (diésel).
 
 ## Qué NO debe hacer

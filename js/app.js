@@ -12,12 +12,13 @@ import { HillDetector, powerAdvice, pedalPct } from './power.js';
 import { advise, gearName } from './advise.js';
 import { newTank, addDriving, registerFill, undoFill, suggestedFactor } from './tank.js';
 import { newLegs, legAdd, legResume, legCost, legsByDay, pricePerLiter } from './legs.js';
+import { histAdd, histFlush, histAll, historyCsv, eventRow } from './history.js';
 
 const $ = (id) => document.getElementById(id);
 // Dentro de la app Android (APK) se usan Bluetooth, voz, GPS y segundo plano nativos.
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 const nat = NATIVE ? await import('./native.js') : null;
-export const APP_VERSION = '2026-11-25b';
+export const APP_VERSION = '2026-12-04';
 // Si la página (HTML) es de otra versión que este código, se recarga una vez sin caché.
 if (document.documentElement.dataset.v !== APP_VERSION) {
   let tried = null;
@@ -217,6 +218,7 @@ async function start(kind) {
 
 async function stop() {
   running = false;
+  histFlush();
   try { await transport?.disconnect(); } catch { /* nada */ }
   transport = null;
   elm = null;
@@ -395,6 +397,7 @@ document.addEventListener('visibilitychange', () => {
   if (!running) return;
   if (document.visibilityState === 'hidden') {
     hiddenAt = Date.now();
+    histFlush();
     log(nat ? 'App en segundo plano: sigue leyendo' : 'App en segundo plano: Chrome puede pausar la lectura');
     return;
   }
@@ -633,12 +636,17 @@ function process(s) {
       legAdd(legs, gap.km, gap.l, Date.now());
       log(`Corte de ${Math.round(dt)} s andando: estimo ${gap.km.toFixed(2)} km y ${gap.l.toFixed(2)} L`);
     }
+    if (lastRead && dt >= 5) histEvent(gap ? `corte ${Math.round(dt)} s: relleno ${gap.km.toFixed(2)} km ${gap.l.toFixed(3)} L` : `sin datos ${Math.round(dt)} s`);
   }
   lastRead = { speed: s.speed, lph, rawLph };
 
   const kml = kmPerL(s.speed, lph);
   if (tripLog.length < 30000) {
     tripLog.push([new Date().toISOString(), r1(s.rpm), s.speed, r2(s.maf), r2(s.map), r2(lph), r2(kml), gear ?? '', r1(pedal), r1(s.load), adv.color, climbing ? 1 : 0, speedSrc]);
+  }
+  if (!(transport instanceof SimTransport)) {
+    histAdd([V.id, new Date().toISOString(), r1(s.rpm), s.speed ?? '', r2(s.maf), r2(s.map), s.iat ?? '', r1(pedalRaw), r1(pedal), r1(s.load), s.fuelSys ?? '',
+      r2(lph), r2(rawLph), r2(kml), gear ?? '', adv.color, climbing ? 1 : 0, speedSrc, '']);
   }
 
   render(s, { lph, kml, gear, zone, adv, method: f?.method, pedal, climbing });
@@ -893,6 +901,24 @@ $('btnCsv').onclick = () => {
   // El nombre lleva la hora en que empezó el viaje (no la de exportar).
   download(`viaje-${String(rows[0][0]).slice(0, 16).replace(':', '')}.csv`, [head, ...rows.map((r) => r.join(','))].join('\n'), 'text/csv');
 };
+// Historial: todas las lecturas de los últimos días (los dos vehículos), guardadas en el teléfono.
+function histEvent(text) {
+  if (transport instanceof SimTransport) return;
+  histAdd(eventRow(V.id, text));
+  histFlush();
+}
+$('btnHist').onclick = async () => {
+  try {
+    const chunks = await histAll();
+    if (!chunks.length) { toast('Todavía no hay viajes guardados'); return; }
+    const csv = historyCsv(chunks);
+    const day = (t) => new Date(t).toISOString().slice(0, 10);
+    const ts = chunks.map((c) => c.t);
+    download(`historial-${day(Math.min(...ts))}-a-${day(Math.max(...ts))}.csv`, csv, 'text/csv');
+  } catch (e) {
+    toast('No pude leer el historial: ' + e.message);
+  }
+};
 // Respaldo completo (los dos vehículos): sirve para pasar los datos de Chrome a la app
 // Android, o a otro teléfono.
 const DATA_KEYS = ['cfg', 'gears', 'stats', 'tank', 'idleThr', 'fullThr', 'legs']; // legs = tramos y gastos por día
@@ -1051,6 +1077,7 @@ $('btnFill').onclick = () => {
   const paid = $('fillPaid').value;
   if (Number(paid) > 0 && !(Number(liters) > 0)) { toast('Para sacar el precio por litro anota también los litros'); return; }
   const r = registerFill(tank, { liters, odo: $('fillOdo').value, full });
+  histEvent(`carga ${liters} L ${full ? 'completa' : 'parcial'} odometro ${$('fillOdo').value || '-'} pagado ${paid || '-'}`);
   const price = pricePerLiter(paid, liters);
   if (price) { tank.price = price; tank.priceDate = new Date().toISOString(); }
   save();

@@ -34,6 +34,7 @@ Adaptador: **KONNWEI KW905** (ELM327 Bluetooth LE).
 - **Consumo real (pestaña Tanque):** método tanque lleno a tanque lleno. Registra cada carga (litros de la bomba y, opcional,
   odómetro), calcula el km/L real del período, lo compara con lo estimado y sugiere el factor de corrección
   (promedio de las últimas 3 cargas confiables). Cargas parciales se suman a la siguiente completa; se puede deshacer.
+- **Historial de viajes:** guarda en el teléfono cada lectura de los últimos 30 días (más los cortes de conexión y las cargas), aunque se cierre la app. *Ajustes → Exportar historial de viajes* lo entrega en un solo CSV, para revisar si el consumo calculado cuadra con las cargas reales.
 - **Importa registros de Car Scanner** (CSV) para aprender de viajes anteriores.
 - **Lectura rápida:** si la ECU es CAN, pide varias PIDs en una sola consulta (hasta 6), con vuelta automática a una por vez.
 - La zona aprendida solo reemplaza a la recomendada cuando los datos permiten comparar (al menos 4 rangos, 1000 rpm de amplitud
